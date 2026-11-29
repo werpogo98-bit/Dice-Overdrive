@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d261d">
+  <title>DICE OVERDRIVE — Покер-рогалик на костях</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body data-theme="emerald">
+  <div class="table-stage">
+    <main id="app" aria-label="Игровой стол DICE OVERDRIVE">
+      <!-- Слой текстуры шума и виньетки -->
+      <div class="table-grain" aria-hidden="true"></div>
+      <div class="table-vignette" aria-hidden="true"></div>
+
+      <!-- Слой Canvas исключительно для частиц, искр и огня -->
+      <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+      <!-- Баннер Овердрайва / Ваншота -->
+      <div id="overdrive-banner" class="overdrive-banner hidden" aria-live="polite"></div>
+
+      <!-- 1. Верхняя панель -->
+      <header id="topbar">
+        <div class="topbar-left">
+          <div id="hud-stage" class="stage-badge" aria-live="polite">ЭТАП 1 · МАЛЫЙ</div>
+          <button id="btn-hands" class="icon-btn" type="button" title="Таблица комбинаций" aria-label="Открыть таблицу комбинаций">
+            <span aria-hidden="true">?</span>
+          </button>
+        </div>
+
+        <div class="topbar-center">
+          <div class="target-plate" aria-label="Прогресс раунда">
+            <div class="target-numbers">
+              <span id="hud-score">0</span>
+              <span class="target-sep">/</span>
+              <span id="hud-target">160</span>
+            </div>
+            <div class="target-track" role="progressbar" aria-valuemin="0" aria-valuemax="160" aria-valuenow="0">
+              <div id="target-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div id="hud-gold" class="gold-badge" aria-label="Золото">
+            <svg class="ui-ico coin-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5" fill="currentColor" opacity="0.22"/>
+              <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M12 7.5v9M9.5 10.2c0-1 1.1-1.7 2.5-1.7s2.5.7 2.5 1.7-1.1 1.6-2.5 1.8-2.5.8-2.5 1.8 1.1 1.7 2.5 1.7 2.5-.7 2.5-1.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <span id="hud-gold-val">4</span>
+          </div>
+
+          <button id="btn-theme" class="icon-btn" type="button" title="Сменить тему стола" aria-label="Сменить тему стола">
+            <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.1 0 1.8-.7 1.8-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9A4.5 4.5 0 0 0 20.5 11C20.5 6.8 16.7 3.5 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+              <circle cx="7.8" cy="11.2" r="1.15" fill="currentColor"/>
+              <circle cx="10.4" cy="7.9" r="1.15" fill="currentColor"/>
+              <circle cx="14.7" cy="8.1" r="1.15" fill="currentColor"/>
+              <circle cx="16.8" cy="11.4" r="1.15" fill="currentColor"/>
+            </svg>
+          </button>
+
+          <button id="btn-mute" class="icon-btn" type="button" title="Звук" aria-label="Переключить звук" aria-pressed="false">
+            <svg class="ui-ico ico-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 5.5 6.8 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.8L11 18.5V5.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M15.2 8.8a4.8 4.8 0 0 1 0 6.4M18 6.4a8.2 8.2 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <svg class="ui-ico ico-sound-off" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 5.5 6.8 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.8L11 18.5V5.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- 2. Баннер Босса (по умолчанию скрыт) -->
+      <section id="boss-banner" class="boss-banner hidden" aria-live="polite">
+        <span class="boss-skull" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3.5c-4.2 0-7.5 3-7.5 6.8 0 2.3 1.2 4.3 3 5.5V18a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5v-2.2c1.8-1.2 3-3.2 3-5.5 0-3.8-3.3-6.8-7.5-6.8Z" fill="none" stroke="currentColor" stroke-width="1.75"/>
+            <circle cx="9.2" cy="10.5" r="1.35" fill="currentColor"/>
+            <circle cx="14.8" cy="10.5" r="1.35" fill="currentColor"/>
+            <path d="M10 19.5v-2M14 19.5v-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div class="boss-copy">
+          <span id="boss-title" class="boss-title">БОСС ЭТАПА</span>
+          <span id="boss-desc" class="boss-desc">Особое правило раунда</span>
+        </div>
+      </section>
+
+      <!-- 3. Полка Реликвий (5 слотов) -->
+      <section id="relic-shelf-wrap" aria-label="Полка реликвий">
+        <div class="shelf-header">
+          <span class="shelf-label">РЕЛИКВИИ</span>
+          <span id="relic-count" class="shelf-count">0 / 5</span>
+        </div>
+        <div id="relic-shelf">
+          <button class="relic-slot empty" type="button" data-slot="0" aria-label="Пустой слот реликвии 1">
+            <span class="slot-diamond" aria-hidden="true"></span>
+          </button>
+          <button class="relic-slot empty" type="button" data-slot="1" aria-label="Пустой слот реликвии 2">
+            <span class="slot-diamond" aria-hidden="true"></span>
+          </button>
+          <button class="relic-slot empty" type="button" data-slot="2" aria-label="Пустой слот реликвии 3">
+            <span class="slot-diamond" aria-hidden="true"></span>
+          </button>
+          <button class="relic-slot empty" type="button" data-slot="3" aria-label="Пустой слот реликвии 4">
+            <span class="slot-diamond" aria-hidden="true"></span>
+          </button>
+          <button class="relic-slot empty" type="button" data-slot="4" aria-label="Пустой слот реликвии 5">
+            <span class="slot-diamond" aria-hidden="true"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. Сцена Подсчёта -->
+      <section id="calc-stage" aria-live="polite">
+        <div class="hand-header">
+          <h2 id="hand-name">ПАРА</h2>
+          <span id="hand-lvl">Ур. 1</span>
+        </div>
+
+        <div class="score-formula" aria-label="Формула подсчёта">
+          <div class="formula-group">
+            <span class="formula-tag">ФИШКИ</span>
+            <div id="calc-chips" class="pill-chips">12</div>
+          </div>
+
+          <span class="formula-op" aria-hidden="true">×</span>
+
+          <div class="formula-group">
+            <span class="formula-tag">МУЛЬТ</span>
+            <div id="calc-mult" class="pill-mult">2</div>
+          </div>
+        </div>
+
+        <div id="calc-preview" class="calc-preview">= 24</div>
+      </section>
+
+      <!-- 5. Поле 5 Кубиков -->
+      <section id="dice-section" aria-label="Игровые кости">
+        <div id="dice-tray" role="group" aria-label="Пять игровых кубиков">
+          <button class="die" type="button" data-index="0" aria-label="Кубик 1"></button>
+          <button class="die" type="button" data-index="1" aria-label="Кубик 2"></button>
+          <button class="die" type="button" data-index="2" aria-label="Кубик 3"></button>
+          <button class="die" type="button" data-index="3" aria-label="Кубик 4"></button>
+          <button class="die" type="button" data-index="4" aria-label="Кубик 5"></button>
+        </div>
+        <p id="tray-hint">Нажми на кубик, чтобы заморозить</p>
+      </section>
+
+      <!-- 6. Нижняя панель управления -->
+      <footer id="controls">
+        <div class="counters-row">
+          <div class="counter-chip counter-hands">
+            <span class="counter-label">СДАЧИ</span>
+            <span id="hud-hands-left" class="counter-val">3</span>
+          </div>
+          <div class="counter-chip counter-rerolls">
+            <span class="counter-label">ПЕРЕБРОСЫ</span>
+            <span id="hud-rerolls-left" class="counter-val">3</span>
+          </div>
+        </div>
+
+        <div class="actions-row">
+          <button id="btn-reroll" class="btn-action btn-reroll" type="button">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.9"/>
+              <circle cx="9" cy="9" r="1.4" fill="currentColor"/>
+              <circle cx="15" cy="15" r="1.4" fill="currentColor"/>
+              <circle cx="15" cy="9" r="1.4" fill="currentColor"/>
+              <circle cx="9" cy="15" r="1.4" fill="currentColor"/>
+            </svg>
+            <span>ПЕРЕБРОС</span>
+          </button>
+
+          <button id="btn-play" class="btn-action btn-play" type="button">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M13.5 3 5.5 13.5h5.8L10.5 21l8-10.5h-5.8L13.5 3Z" fill="currentColor"/>
+            </svg>
+            <span>СЫГРАТЬ</span>
+          </button>
+        </div>
+      </footer>
+
+      <!-- Всплывающая подсказка для реликвий и кубиков -->
+      <div id="tooltip-popover" class="tooltip-popover hidden" role="dialog" aria-label="Описание">
+        <div class="tooltip-head">
+          <div class="tooltip-title-wrap">
+            <strong id="tooltip-title"></strong>
+            <span id="tooltip-tag" class="tooltip-tag"></span>
+          </div>
+          <button id="tooltip-close" class="tooltip-close" type="button" aria-label="Закрыть подсказку">✕</button>
+        </div>
+        <p id="tooltip-body"></p>
+        <div id="tooltip-actions" class="tooltip-actions hidden">
+          <button id="btn-relic-left" class="tooltip-btn" type="button">◀ Влево</button>
+          <button id="btn-relic-right" class="tooltip-btn" type="button">Вправо ▶</button>
+          <button id="btn-relic-sell" class="tooltip-btn tooltip-btn-sell" type="button">Продать (+2 💰)</button>
+        </div>
+      </div>
+
+      <!-- Модалка старта -->
+      <div id="modal-start" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="start-logo">
+        <div class="modal-card modal-start-card">
+          <div class="start-emblem" aria-hidden="true">
+            <div class="emblem-die">
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+
+          <h1 id="start-logo" class="game-logo">DICE OVERDRIVE</h1>
+          <p class="start-tagline">Тактический покер-рогалик на костях</p>
+
+          <div class="theme-picker-block">
+            <div class="block-label">СУКНО И АТМОСФЕРА</div>
+            <div id="start-themes" class="theme-chips" role="radiogroup" aria-label="Выбор темы стола"></div>
+          </div>
+
+          <ul class="rules-brief">
+            <li>
+              <span class="rule-num">1</span>
+              <span>Бросай 5 костей, замораживай нужные грани и ищи сильную комбинацию.</span>
+            </li>
+            <li>
+              <span class="rule-num">2</span>
+              <span>Очки = <strong>Фишки × Множитель</strong>. Следи за порядком Реликвий слева направо.</span>
+            </li>
+            <li>
+              <span class="rule-num">3</span>
+              <span>Пройди 8 Этапов, усиливай кости в Кузнице и побеждай Боссов.</span>
+            </li>
+          </ul>
+
+          <div id="start-records" class="start-records hidden">
+            <span>Рекорд: Этап <strong id="rec-ante">1</strong> · Лучшая рука: <strong id="rec-hand">0</strong></span>
+          </div>
+
+          <div class="start-actions">
+            <button id="btn-continue" class="btn-primary-hero hidden" type="button">▶ ПРОДОЛЖИТЬ (Этап 1)</button>
+            <button id="btn-start" class="btn-primary-hero" type="button">НАЧАТЬ ЗАБЕГ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Модалка таблицы комбинаций и материалов -->
+      <div id="modal-hands" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hands-modal-title">
+        <div class="modal-card modal-hands-card">
+          <div class="modal-header">
+            <div>
+              <h2 id="hands-modal-title">СПРАВОЧНИК</h2>
+              <p id="hands-modal-sub" class="modal-sub">Базовые значения Фишки × Мульт</p>
+            </div>
+            <button id="btn-close-hands" class="modal-close" type="button" aria-label="Закрыть">✕</button>
+          </div>
+
+          <div class="modal-tabs" role="tablist" aria-label="Разделы справочника">
+            <button id="tab-hands" class="modal-tab active" type="button" role="tab" aria-selected="true" data-ref-tab="hands">Комбинации</button>
+            <button id="tab-materials" class="modal-tab" type="button" role="tab" aria-selected="false" data-ref-tab="materials">Материалы</button>
+          </div>
+
+          <div id="hands-list" class="hands-list"></div>
+          <div id="materials-list" class="materials-list hidden"></div>
+        </div>
+      </div>
+
+      <!-- Модалка магазина (Спринт 4) -->
+      <div id="modal-shop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shop-modal-title">
+        <div class="modal-card modal-shop-card">
+          <div class="modal-header shop-top-header">
+            <div>
+              <h2 id="shop-modal-title">МАГАЗИН</h2>
+              <p id="shop-payout-line" class="payout-summary-bar"></p>
+            </div>
+            <div class="gold-badge" aria-label="Золото">
+              <svg class="ui-ico coin-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" fill="currentColor" opacity="0.22"/>
+                <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M12 7.5v9M9.5 10.2c0-1 1.1-1.7 2.5-1.7s2.5.7 2.5 1.7-1.1 1.6-2.5 1.8-2.5.8-2.5 1.8 1.1 1.7 2.5 1.7 2.5-.7 2.5-1.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <span id="shop-gold">4</span>
+            </div>
+          </div>
+
+          <div id="shop-boss-warn" class="shop-boss-warn hidden"></div>
+
+          <!-- Компактная мини-полка текущих 5 реликвий для перестановки и продажи прямо из магазина -->
+          <div class="shop-my-relics-wrap">
+            <div class="shelf-header">
+              <span class="shelf-label">МОИ РЕЛИКВИИ</span>
+              <span id="shop-relic-count" class="shelf-count">0 / 5 · тап — порядок / продажа</span>
+            </div>
+            <div id="shop-my-relics" class="shop-mini-shelf"></div>
+          </div>
+
+          <div class="shop-sections">
+            <section class="shop-section">
+              <h3>Реликвии</h3>
+              <div id="shop-relics" class="shop-list"></div>
+            </section>
+            <section class="shop-section">
+              <h3>Свитки комбинаций</h3>
+              <div id="shop-scrolls" class="shop-scrolls-grid"></div>
+            </section>
+            <section class="shop-section">
+              <h3>Кузница кубиков</h3>
+              <div id="shop-forge" class="shop-forge-wrap"></div>
+            </section>
+          </div>
+
+          <div class="shop-footer">
+            <button id="btn-shop-reroll" class="btn-action btn-reroll" type="button">Обновить</button>
+            <button id="btn-shop-next" class="btn-action btn-play" type="button">СЛЕДУЮЩИЙ РАУНД ▶</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Модалка окончания забега / победы -->
+      <div id="modal-end" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="end-title">
+        <div class="modal-card modal-end-card">
+          <div id="end-badge" class="end-badge">ЗАБЕГ ЗАВЕРШЁН</div>
+          <h2 id="end-title">ПОРАЖЕНИЕ</h2>
+          <p id="end-subtitle" class="start-tagline">Этап оказался крепче, но каждый забег делает тебя опаснее.</p>
+
+          <div class="end-stats">
+            <div class="stat-box">
+              <span class="stat-label">ЭТАП</span>
+              <strong id="end-ante">1</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">ЛУЧШАЯ РУКА</span>
+              <strong id="end-best-hand">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">ВСЕГО ОЧКОВ</span>
+              <strong id="end-score">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">РЕКОРД</span>
+              <strong id="end-record">0</strong>
+            </div>
+          </div>
+
+          <div class="end-actions">
+            <button id="btn-endless" class="btn-primary-hero hidden" type="button">🔥 БЕСКОНЕЧНЫЙ РЕЖИМ (Этап 9+)</button>
+            <button id="btn-restart" class="btn-primary-hero" type="button">НОВЫЙ ЗАБЕГ</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/relics.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
